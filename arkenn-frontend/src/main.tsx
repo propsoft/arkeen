@@ -1,6 +1,34 @@
 import React,{useEffect,useState} from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,Link,NavLink,useLocation}from'react-router-dom';import{motion,useReducedMotion}from'motion/react';import{ArrowUpRight,ArrowRight,Menu,X,Sun,ChartNoAxesCombined,ShieldCheck,Compass,Handshake,ChevronDown,Mail,Phone,MapPin,CheckCircle2,Search,MoveUpRight}from'lucide-react';import{useForm}from'react-hook-form';import{z}from'zod';import{zodResolver}from'@hookform/resolvers/zod';import{services,industries,company,approach}from'./data';import'./style.css';
 const groups=['Accounting & Reporting','Taxation & Compliance','Financial Advisory','Business & Corporate Services'];const path=(s:string)=>'/services/'+s;const pageTitles:Record<string,string>={'/':'ARKENN | Illuminating Financial Growth','/about':'About ARKENN','/services':'Financial Services','/industries':'Industries','/insights':'Insights & Resources','/our-approach':'Our Approach','/contact':'Contact ARKENN','/careers':'Careers','/privacy-policy':'Privacy Policy','/terms-and-conditions':'Terms & Conditions','/disclaimer':'Disclaimer','/cookie-policy':'Cookie Policy'};
-function SEO(){const{pathname}=useLocation();useEffect(()=>{const s=services.find(x=>path(x.slug)===pathname),i=industries.find(x=>'/industries/'+x.slug===pathname);const name=s?.title||i?.title||pageTitles[pathname]||'ARKENN';document.title=`${name} | ARKENN`;document.querySelector('meta[name="description"]')?.setAttribute('content',s?.summary||i?.summary||'ARKENN Financial Accounting & Advisory — Illuminating Financial Growth.');window.scrollTo({top:0,behavior:'instant'});},[pathname]);return null}
+const SEO_BASE=(import.meta.env.VITE_SITE_URL||'').replace(/\/$/,'');
+const seoDescriptions:Record<string,string>={
+'/':'ARKENN offers information on accounting, bookkeeping, GST compliance, taxation and financial advisory services for businesses in Bengaluru and across India. Explore our approach.',
+'/about':'Learn about ARKENN, a financial accounting and advisory brand focused on clarity, practical guidance and sustainable business growth.',
+'/services':'Explore ARKENN accounting, bookkeeping, GST compliance, taxation, payroll, reporting and financial advisory service areas.',
+'/industries':'Explore accounting, financial reporting and advisory considerations for startups, SMEs, technology, retail and other industries.',
+'/our-approach':'Discover ARKENN’s four-step approach: Understand, Analyze, Advise and Support.',
+'/contact':'Contact ARKENN to discuss your business accounting, compliance and financial advisory requirements.'
+};
+function setMeta(key:string,value:string,attribute:'name'|'property'='name'){
+ let node=document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+ if(!node){node=document.createElement('meta');node.setAttribute(attribute,key);document.head.appendChild(node)}
+ node.content=value;
+}
+function SEO(){const{pathname}=useLocation();useEffect(()=>{
+ const s=services.find(x=>path(x.slug)===pathname),i=industries.find(x=>'/industries/'+x.slug===pathname);
+ const isKnown=Boolean(s||i||pageTitles[pathname]||pathname==='/');
+ const name=s?.title||i?.title||pageTitles[pathname]||'Page not found';
+ const title=pathname==='/'?'ARKENN | Financial Accounting & Advisory in Bengaluru':`${name} | ARKENN`;
+ const description=s?`${s.title}: ${s.summary} Learn about ARKENN's proposed support for businesses in Bengaluru and across India.`:i?`${i.title}: ${i.summary} Explore ARKENN's financial accounting and advisory perspectives.`:seoDescriptions[pathname]||'ARKENN — Illuminating Financial Growth.';
+ document.title=title;
+ setMeta('description',description);
+ setMeta('robots',!isKnown||pathname==='/insights'||pathname==='/careers'?'noindex,follow':'index,follow');
+ setMeta('og:type','website','property');setMeta('og:site_name','ARKENN','property');setMeta('og:title',title,'property');setMeta('og:description',description,'property');
+ setMeta('twitter:card','summary_large_image');setMeta('twitter:title',title);setMeta('twitter:description',description);
+ if(SEO_BASE){const canonical=SEO_BASE+(pathname==='/'?'/':pathname);let link=document.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(!link){link=document.createElement('link');link.rel='canonical';document.head.appendChild(link)}link.href=canonical;setMeta('og:url',canonical,'property');setMeta('og:image',SEO_BASE+'/arkenn-logo.webp','property')}
+ window.scrollTo({top:0,behavior:'instant'});
+},[pathname]);return null}
+
 function Brand({small=false}:{small?:boolean}){return <Link className={'brand '+(small?'brand-small':'')} to="/" aria-label="ARKENN home"><img src="/arkenn-logo.webp" alt="ARKENN — Illuminating Financial Growth"/></Link>}
 function Header(){const[open,setOpen]=useState(false),[drop,setDrop]=useState('');const{pathname}=useLocation();useEffect(()=>{setOpen(false);setDrop('')},[pathname]);return <header className="header"><div className="container nav"><Brand/><nav className={'navlinks '+(open?'nav-open':'')} aria-label="Primary navigation"><NavLink to="/">Home</NavLink><NavLink to="/about">About</NavLink><div className="nav-drop"><button onClick={()=>setDrop(drop==='services'?'':'services')} aria-expanded={drop==='services'}>Services <ChevronDown size={14}/></button>{drop==='services'&&<div className="mega"><Link className="mega-title" to="/services">All services <ArrowUpRight size={16}/></Link>{groups.map(g=><div key={g}><strong>{g}</strong>{services.filter(s=>s.category===g).map(s=><Link key={s.slug} to={path(s.slug)}>{s.title}</Link>)}</div>)}</div>}</div><div className="nav-drop"><button onClick={()=>setDrop(drop==='industries'?'':'industries')} aria-expanded={drop==='industries'}>Industries <ChevronDown size={14}/></button>{drop==='industries'&&<div className="mega industries-menu"><Link className="mega-title" to="/industries">Explore industries <ArrowUpRight size={16}/></Link>{industries.map(i=><Link key={i.slug} to={'/industries/'+i.slug}>{i.title}</Link>)}</div>}</div><NavLink to="/insights">Insights</NavLink><NavLink to="/our-approach">Our Approach</NavLink><NavLink to="/contact">Contact</NavLink></nav><Link to="/contact" className="btn btn-dark nav-cta">Let's Talk <ArrowUpRight size={16}/></Link><button className="mobile-toggle" aria-label={open?'Close menu':'Open menu'} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button></div></header>}
 function Button({to,children,secondary=false}:{to:string;children:React.ReactNode;secondary?:boolean}){return <Link className={'btn '+(secondary?'btn-outline':'btn-orange')} to={to}>{children}<ArrowUpRight size={17}/></Link>}
