@@ -1,0 +1,91 @@
+name: ARKENN Production Deployment
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arkenn-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and Deploy ARKENN
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: arkenn-frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: arkenn-frontend
+        run: npm ci
+
+      - name: Build production website
+        working-directory: arkenn-frontend
+        run: npm run build
+
+      - name: Verify build
+        run: |
+          test -f arkenn-frontend/dist/index.html
+          echo "ARKENN production build successful"
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/arkenn_deploy
+          chmod 600 ~/.ssh/arkenn_deploy
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Verify Hostinger connection and directory
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          ssh -i ~/.ssh/arkenn_deploy \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -p "$SSH_PORT" \
+            "$SSH_USER@$SSH_HOST" \
+            'test -d /home/u284634658/domains/arkenn.com/public_html && echo "ARKENN deployment directory verified"'
+
+      - name: Deploy to Hostinger
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          rsync -avz \
+            --delete \
+            --exclude='.htaccess' \
+            --exclude='.well-known/' \
+            -e "ssh -i $HOME/.ssh/arkenn_deploy -p $SSH_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+            arkenn-frontend/dist/ \
+            "$SSH_USER@$SSH_HOST:/home/u284634658/domains/arkenn.com/public_html/"
+
+          echo "ARKENN deployment completed successfully"

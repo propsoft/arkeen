@@ -1,0 +1,17 @@
+Options -MultiViews
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+RewriteRule ^index\.html$ - [L]
+
+# Serve existing files and directories normally
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Send React routes to index.html
+
+RewriteRule ^ index.html [L]
+</IfModule>
